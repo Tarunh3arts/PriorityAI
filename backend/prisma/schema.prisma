@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String   @unique
+  password_hash String
+  role          String   @default("user") // user | manager | admin
+  created_at    DateTime @default(now())
+
+  connected_accounts ConnectedAccount[]
+  work_items         WorkItem[]
+  activity_logs      ActivityLog[]
+  alerts             Alert[]
+  work_events        WorkEvent[]
+}
+
+model ConnectedAccount {
+  id                      String    @id @default(uuid())
+  user_id                 String
+  provider                String    // jira | slack | teams | gmail | outlook | calendar | github
+  access_token_encrypted  String
+  refresh_token_encrypted String?
+  scopes                  String?
+  status                  String    @default("active") // active | inactive | error
+  last_synced_at          DateTime?
+  created_at              DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, provider])
+}
+
+model WorkItem {
+  id               String    @id @default(uuid())
+  user_id          String
+  source           String    // jira | slack | teams | gmail | outlook | calendar | github | manual
+  source_item_id   String
+  title            String
+  description      String?
+  source_url       String?
+  status           String    @default("open") // open | in_progress | blocked | done | suggested | dismissed
+  priority_score   Float     @default(0)
+  priority_label   String    @default("medium") // low | medium | high | critical
+  confidence_score Float     @default(1.0)
+  due_date         DateTime?
+  is_confirmed     Boolean   @default(false)
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  user        User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  ai_score    AiScore?
+  task_events TaskEvent[]
+  alerts      Alert[]
+}
+
+model AiScore {
+  id                 String   @id @default(uuid())
+  work_item_id       String   @unique
+  urgency_score      Float    @default(0)
+  impact_score       Float    @default(0)
+  dependency_score   Float    @default(0)
+  final_score        Float    @default(0)
+  extracted_entities String?  // JSON string
+  created_at         DateTime @default(now())
+
+  work_item WorkItem @relation(fields: [work_item_id], references: [id], onDelete: Cascade)
+}
+
+model TaskEvent {
+  id           String   @id @default(uuid())
+  work_item_id String
+  event_type   String   // created | updated | confirmed | dismissed | status_changed | priority_changed
+  details      String?  // JSON string
+  created_at   DateTime @default(now())
+
+  work_item WorkItem @relation(fields: [work_item_id], references: [id], onDelete: Cascade)
+}
+
+model Alert {
+  id           String   @id @default(uuid())
+  user_id      String
+  work_item_id String?
+  severity     String   // info | warning | critical
+  message      String
+  status       String   @default("unread") // unread | read | dismissed
+  created_at   DateTime @default(now())
+
+  user      User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  work_item WorkItem? @relation(fields: [work_item_id], references: [id], onDelete: SetNull)
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  user_id    String
+  action     String   // login | logout | task_created | task_updated | sync_triggered | integration_connected
+  metadata   String?  // JSON string
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model WorkEvent {
+  id          String   @id @default(uuid())
+  source      String   // confluence | notion | zoom | google_meet | gitlab | bitbucket
+  sourceId    String
+  type        String
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  dueDate     DateTime?
+  metadata    String?  // JSON string
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OAuthToken {
+  id           String   @id @default(uuid())
+  userId       String
+  provider     String
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, provider])
+}
