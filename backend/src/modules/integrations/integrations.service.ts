@@ -1,5 +1,4 @@
 import prisma from '../../services/prisma';
-import { mockData } from './connectors/mock-data';
 import {
   normalizeJiraIssue,
   normalizeSlackMessage,
@@ -105,28 +104,89 @@ export const integrationsService = {
 
     let items: any[] = [];
 
-    // Get mock data and normalize based on provider
     switch (provider) {
       case 'jira':
-        items = mockData.jira().map(normalizeJiraIssue);
+        // Real integration pending
         break;
       case 'slack':
-        items = mockData.slack().map(normalizeSlackMessage);
+        // Real integration pending
         break;
       case 'teams':
-        items = mockData.teams().map(normalizeTeamsMessage);
+        // Real integration pending
         break;
       case 'gmail':
-        items = mockData.gmail().map(normalizeGmailMessage);
+        try {
+          const { getValidToken } = await import('../../services/oauth.service');
+          const token = await getValidToken(userId, 'gmail');
+          if (!token) throw new AppError('Gmail token missing or expired', 400);
+
+          console.log('Fetching REAL data from Gmail API...');
+          const listResponse = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?q=is:unread&maxResults=5', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (listResponse.ok) {
+            const listData = await listResponse.json();
+            if (listData.messages) {
+              for (const msg of listData.messages) {
+                const detailResponse = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${msg.id}`, {
+                  headers: { Authorization: `Bearer ${token}` }
+                });
+                if (detailResponse.ok) {
+                  const detail = await detailResponse.json();
+                  const headers = detail.payload.headers || [];
+                  const subject = headers.find((h: any) => h.name === 'Subject')?.value || 'No Subject';
+                  items.push({
+                    source: 'gmail',
+                    source_item_id: `gmail-${detail.id}`,
+                    title: `[Gmail] ${subject}`,
+                    description: detail.snippet || 'No description',
+                    source_url: `https://mail.google.com/mail/u/0/#inbox/${detail.id}`,
+                    status: 'suggested',
+                    priority_label: 'medium',
+                    due_date: null,
+                    confidence_score: 0.8
+                  });
+                }
+              }
+            }
+          }
+        } catch (e) {
+          console.error('Real Gmail fetch failed:', e);
+        }
         break;
       case 'outlook':
-        items = mockData.outlook().map(normalizeOutlookMessage);
+        // Real integration pending
         break;
       case 'calendar':
-        items = mockData.calendar().map(normalizeCalendarEvent);
+        // Real integration pending
         break;
       case 'github':
-        items = mockData.github().map(normalizeGitHubItem);
+        try {
+          const { getValidToken } = await import('../../services/oauth.service');
+          const token = await getValidToken(userId, 'github');
+          if (!token) throw new AppError('GitHub token missing or expired', 400);
+
+          console.log('Fetching REAL data from GitHub API...');
+          const res = await fetch('https://api.github.com/issues?filter=assigned&state=open', {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.v3+json' }
+          });
+          if (res.ok) {
+            const realIssues = await res.json();
+            items = realIssues.map((issue: any) => ({
+              source: 'github',
+              source_item_id: `gh-${issue.id}`,
+              title: `[GitHub] ${issue.title}`,
+              description: issue.body ? issue.body.substring(0, 200) : 'No description',
+              source_url: issue.html_url,
+              status: 'suggested',
+              priority_label: 'high',
+              due_date: issue.milestone?.due_on ? new Date(issue.milestone.due_on) : null,
+              confidence_score: 0.95
+            }));
+          }
+        } catch (e) {
+          console.error('Real GitHub fetch failed:', e);
+        }
         break;
     }
 

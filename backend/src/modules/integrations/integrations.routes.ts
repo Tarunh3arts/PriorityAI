@@ -19,9 +19,13 @@ router.use('/google-meet', googleMeetRoutes);
 router.use('/gitlab', gitlabRoutes);
 router.use('/bitbucket', bitbucketRoutes);
 
+// OAuth routes (no auth middleware needed for callback)
+router.get('/auth/:provider', integrationsController.startOAuth);
+router.get('/:provider/callback', integrationsController.handleOAuthCallback);
+
 router.use(authMiddleware);
 
-router.post('/connect/:provider', integrationsController.connect);
+router.post('/connect/:provider', integrationsController.connect); // Keep for legacy/mock
 router.delete('/disconnect/:provider', integrationsController.disconnect);
 router.get('/status', integrationsController.getStatus);
 

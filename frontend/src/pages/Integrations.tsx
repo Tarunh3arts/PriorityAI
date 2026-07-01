@@ -40,13 +40,52 @@ export default function Integrations() {
 
   const handleConnect = async (provider: string) => {
     setActionLoading(provider);
+
     try {
-      await api.integrations.connect(provider);
-      addToast({ type: 'success', title: `${provider} connected!`, message: 'You can now sync tasks from this source.' });
-      loadStatuses();
+      const token = localStorage.getItem('awcc_token');
+      let userId = '';
+      if (token) {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        userId = payload.userId || payload.id;
+      }
+
+      if (!userId) {
+        throw new Error('User not authenticated');
+      }
+
+      // Hardcoded backend URL for demo
+      const authUrl = `http://localhost:4000/api/integrations/auth/${provider}?userId=${userId}`;
+      const width = 600;
+      const height = 700;
+      const left = window.screen.width / 2 - width / 2;
+      const top = window.screen.height / 2 - height / 2;
+      
+      const popup = window.open(
+        authUrl,
+        'OAuth Login',
+        `width=${width},height=${height},left=${left},top=${top}`
+      );
+
+      const messageListener = (event: MessageEvent) => {
+        if (event.data?.type === 'oauth_success' && event.data?.provider === provider) {
+          addToast({ type: 'success', title: `${provider} connected!`, message: 'You can now sync tasks from this source.' });
+          loadStatuses();
+          setActionLoading(null);
+          window.removeEventListener('message', messageListener);
+        }
+      };
+      
+      window.addEventListener('message', messageListener);
+
+      const timer = setInterval(() => {
+        if (popup?.closed) {
+          clearInterval(timer);
+          setActionLoading(null);
+          window.removeEventListener('message', messageListener);
+        }
+      }, 500);
     } catch (err: any) {
       addToast({ type: 'error', title: 'Connection failed', message: err.message });
-    } finally {
       setActionLoading(null);
     }
   };
