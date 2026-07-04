@@ -59,8 +59,12 @@ async function aiRequest(endpoint: string, body: unknown) {
       return null;
     }
     return await res.json();
-  } catch (error) {
-    console.error('AI service unreachable:', error);
+  } catch (error: any) {
+    if (error.cause?.code === 'ECONNREFUSED' || error.code === 'ECONNREFUSED') {
+      console.warn(`AI service unreachable (${endpoint}): Connection refused. Is the AI service running on localhost:8000?`);
+    } else {
+      console.error(`AI service error (${endpoint}):`, error.message || error);
+    }
     return null;
   }
 }
