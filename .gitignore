@@ -1,0 +1,34 @@
+node_modules/
+.env
+dist/
+venv/
+__pycache__/
+*.pyc
+dev.db
+dev.db-journal
+Credentials/
+# Python AI service artifacts
+ai-service/saved_models/
+ai-service/vector_store/
+ai-service/logs/
+ai-service/*.sqlite3
+ai-service/*.joblib
+*.safetensors
+*.pth
+*.pt
+*.bin
+
+# Frontend build artifacts
+frontend/.next/
+frontend/node_modules/
+frontend/.turbo/
+
+# Backend / node
+backend/node_modules/
+
+# Misc
+.env.local
+.env.development
+.env.production
+.next/
+dist/
